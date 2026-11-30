@@ -40,10 +40,10 @@ flowchart TD
     D --> E["chromium.launch<br/>headless · 1280x720"]
     E --> F["스크린샷 루프 시작<br/>200ms 간격 JPEG q40"]
     F --> G["steps 순차 실행"]
-    G --> H["이벤트 발생 시마다 WS 전송<br/>ok / err / warn / fb / log / progress"]
+    G --> H["이벤트마다 WS 전송<br/>ok · err · warn · fb"]
     H --> I["프론트: 로그 스트림 + 화면 + 카운트"]
     G --> J{"테스트 완료?"}
-    J -->|"완료"| K["AI 요약 메시지 전송<br/>정상 N / 오류 N / 의심 N / 피드백 N"]
+    J -->|"완료"| K["AI 요약 전송<br/>정상 · 오류 · 의심 · 피드백"]
     J -->|"중단 요청"| L["type: stop → bot.stop()"]
     I --> M["/api/chat 으로 결과 질문"]
     M --> N["Groq API<br/>llama-3.3-70b-versatile"]
