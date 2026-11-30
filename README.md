@@ -1,459 +1,166 @@
-# 🤖 bi bot — 웹사이트 자동 QA 테스트 봇
+<div align="center">
 
-> 한국어 | [English](#-bi-bot--automated-website-qa-testing-bot)
+<img src="https://capsule-render.vercel.app/api?type=rect&height=150&color=0:000000,50:0d0221,100:000000&text=BI%20BOT&fontSize=58&fontColor=00F5D4&desc=AI%20Website%20QA%20Bot%20%C2%B7%20Playwright%20%2B%20WebSocket%20%2B%20Groq&descAlignY=73&descSize=15&stroke=9B5DE5&strokeWidth=1" alt="BI BOT" width="100%" />
 
----
+# 🤖 QA Bot — bi bot
 
-## 📌 소개
+**URL 하나 넣으면, 브라우저가 직접 돌아다니며 화면·링크·폼·콘솔·속도를 점검하고 AI가 요약합니다.**
 
-**bi bot**은 URL 하나만 입력하면 웹사이트를 자동으로 테스트해주는 QA 봇입니다.  
-실제 브라우저로 사이트에 접속해서 로그인, 버튼, 링크, 폼, 성능 등을 자동으로 검사하고, 결과를 실시간으로 보여줍니다.
+<img src="https://img.shields.io/badge/Node.js-00F5D4?style=for-the-badge&logo=nodedotjs&logoColor=000000" alt="Node.js" />
+<img src="https://img.shields.io/badge/Playwright-9B5DE5?style=for-the-badge&logo=playwright&logoColor=000000" alt="Playwright" />
+<img src="https://img.shields.io/badge/WebSocket-00F5D4?style=for-the-badge&labelColor=000000" alt="WebSocket" />
+<img src="https://img.shields.io/badge/Groq_LLM-9B5DE5?style=for-the-badge&logo=meta&logoColor=000000" alt="Groq" />
 
---
-
-## 🚀 바로 사용하기 (설치 없음)
-
-아래 링크로 바로 접속해서 사용할 수 있어요. 아무것도 설치 안 해도 됩니다.
-
-```
-https://qa-bot-production-0ef9.up.railway.app
-```
-
-1. URL 입력창에 테스트하고 싶은 웹사이트 주소를 넣으세요
-2. 테스트 옵션 선택 (로그인, 버튼, 링크 등)
-3. **시작** 버튼 클릭
-4. 왼쪽에서 실시간 브라우저 화면, 오른쪽에서 테스트 결과 확인
+</div>
 
 ---
 
-## ✨ 주요 기능
+## ✨ 핵심 기능
 
 | 기능 | 설명 |
-|------|------|
-| 🌐 페이지 로드 확인 | HTTP 상태코드 체크 (200, 404 등) |
-| 🧩 기본 요소 확인 | 네비게이션, 메인 콘텐츠, 푸터 존재 여부 |
-| 🔐 로그인 테스트 | 아이디/비밀번호 자동 입력 및 결과 확인 |
-| 📝 회원가입 테스트 | 폼 필드 자동 입력 (실제 제출은 안 함) |
-| 🖱️ 버튼 테스트 | 페이지 내 버튼 호버/반응 확인 |
-| 📋 폼 유효성 테스트 | 입력 필드 구조 확인 |
-| 🔗 링크 테스트 | 내부 링크 순회 및 404 감지 |
-| 🖥️ 콘솔 오류 분석 | 브라우저 콘솔 에러 자동 수집 |
-| ⚡ 성능 측정 | 페이지 로드 시간 측정 |
-| 📸 실시간 스크린샷 | 봇이 보는 화면을 실시간으로 확인 |
-| 🤖 AI 분석 | Groq AI가 테스트 결과를 한국어로 해석 |
+|---|---|
+| 🖥️ 실시간 화면 중계 | 헤드리스 크롬 화면을 **200ms마다 JPEG로 캡처**해 WebSocket으로 브라우저에 전송 |
+| 🧪 9단계 자동 점검 | 페이지 로드 → 요소 확인 → 로그인 → 회원가입 → 버튼 → 폼 → 링크 → 콘솔 → 성능 |
+| 🔗 404 탐지 | 사이트 내부 링크를 최대 6개 열어보고 200/3xx가 아닌 응답을 오류로 보고 |
+| 🚨 콘솔 오류 수집 | `console.error`와 `pageerror`를 모아 5건까지 보고 |
+| ⏱️ 성능 측정 | 로드 시간을 재서 2초/5초 기준으로 빠름·보통·느림 판정 |
+| 💬 AI 채팅 | 테스트 결과에 대해 "bi bot"에게 바로 질문 (Groq) |
+| 🐳 도커 지원 | Playwright 공식 이미지 위에서 바로 실행 |
 
 ---
 
-## 🚀 바로 사용하기 (설치 없음)
+## 🧠 작동 원리
 
-아래 링크로 바로 접속해서 사용할 수 있어요. 아무것도 설치 안 해도 됩니다.
-
+```mermaid
+flowchart TD
+    U["브라우저에서 대상 URL 입력"] --> A["POST /api/test/start<br/>URL 형식 검증"]
+    A --> B["세션 ID 발급 (uuid)<br/>sessions Map 에 저장"]
+    B --> C["WebSocket 접속 후 type: join"]
+    C --> D["BotRunner 생성<br/>activeBots 에 등록"]
+    D --> E["chromium.launch<br/>headless · 1280x720"]
+    E --> F["스크린샷 루프 시작<br/>200ms 간격 JPEG q40"]
+    F --> G["steps 순차 실행"]
+    G --> H["이벤트 발생 시마다 WS 전송<br/>ok / err / warn / fb / log / progress"]
+    H --> I["프론트: 로그 스트림 + 화면 + 카운트"]
+    G --> J{"테스트 완료?"}
+    J -->|"완료"| K["AI 요약 메시지 전송<br/>정상 N / 오류 N / 의심 N / 피드백 N"]
+    J -->|"중단 요청"| L["type: stop → bot.stop()"]
+    I --> M["/api/chat 으로 결과 질문"]
+    M --> N["Groq API<br/>llama-3.3-70b-versatile"]
 ```
-https://qa-bot-production-0ef9.up.railway.app
+
+### 단계별로 보면
+
+| # | 단계 | 하는 일 |
+|---|---|---|
+| 1 | 페이지 로드 | `page.goto()` 후 HTTP 상태 확인, 4xx·5xx는 오류로 기록 |
+| 2 | 기본 요소 확인 | 제목·입력창·버튼 같은 기본 셀렉터가 있는지 확인 |
+| 3 | 로그인 시도 | 로그인 링크/페이지를 찾아 아이디·비밀번호를 채우고 결과 판정 (`useLogin` 옵션) |
+| 4 | 회원가입 테스트 | 회원가입 폼을 찾아 필드를 채움. **제출은 안전 모드로 생략** (`useSignup` 옵션) |
+| 5 | 버튼 클릭 테스트 | 버튼을 최대 8개까지 눌러 반응 확인 (`testButtons` 옵션) |
+| 6 | 폼 유효성 테스트 | 폼 구조와 입력 필드 수를 점검 (`testForms` 옵션) |
+| 7 | 네비게이션 테스트 | 같은 도메인 링크 최대 6개를 열어 404·비정상 응답 탐지 (`testNav` 옵션) |
+| 8 | 콘솔 오류 분석 | 수집해둔 콘솔 오류를 보고 (`testConsole` 옵션) |
+| 9 | 성능 측정 | `load` 이벤트까지 걸린 시간 측정 |
+
+> 각 단계는 `ok`(정상) · `warn`(의심) · `err`(오류) · `fb`(피드백) 로 결과를 남기고, 마지막에 AI가 네 가지 카운트를 묶어 요약합니다.
+
+### 왜 WebSocket인가
+
+브라우저 자동화는 **수십 초** 걸립니다. HTTP 요청 하나로 기다리게 하면 진행 상황을 볼 수 없으므로, 세션을 열어두고(WS `join`) 테스트 이벤트와 화면 프레임을 **흘려보내는** 구조를 택했습니다. 중간에 멈추고 싶으면 `type: stop`을 보내면 됩니다.
+
+---
+
+## 🗂️ 구조
+
+```text
+QA-bot/
+├── README.md
+├── .gitignore
+├── backend/
+│   ├── server.js               # Express + WebSocket 서버 · 세션 관리 · /api/chat
+│   ├── bot.js                  # BotRunner: 9단계 테스트 엔진 · 스크린샷 루프
+│   ├── package.json
+│   ├── Dockerfile              # mcr.microsoft.com/playwright 기반
+│   ├── .env.example            # GROQ_API_KEY
+│   └── frontend/
+│       └── index.html          # 대시보드 UI (화면 중계 · 로그 · 채팅)
+└── QA bot simple/              # 같은 구성의 단순 버전 (backend/ 이하 동일 구조)
+    └── backend/...
 ```
 
-1. URL 입력창에 테스트하고 싶은 웹사이트 주소를 넣으세요
-2. 테스트 옵션 선택 (로그인, 버튼, 링크 등)
-3. **시작** 버튼 클릭
-4. 왼쪽에서 실시간 브라우저 화면, 오른쪽에서 테스트 결과 확인
-
 ---
 
-## 🛠️ 직접 설치해서 사용하기
+## 🚀 실행
 
-직접 서버를 띄우고 싶은 분들을 위한 가이드입니다.  
-처음이라도 순서대로 따라오면 됩니다.
-
----
-
-### 1단계 — 필요한 프로그램 설치
-
-아래 두 가지가 컴퓨터에 없으면 먼저 설치해야 합니다.
-
-#### Node.js (18 버전 이상 필요)
-- [nodejs.org](https://nodejs.org) 접속
-- **LTS** 버튼 클릭해서 다운로드 후 설치
-- 설치 후 터미널에서 확인:
-  ```bash
-  node -v   # v18.0.0 이상이면 OK
-  npm -v    # 같이 설치됨
-  ```
-
-#### Git
-- [git-scm.com](https://git-scm.com) 접속해서 설치
-- 설치 후 터미널에서 확인:
-  ```bash
-  git --version   # git version 2.xx.x 이면 OK
-  ```
-
-> 터미널은 맥에서는 **Terminal**, 윈도우에서는 **cmd** 또는 **PowerShell**을 열면 됩니다.
-
----
-
-### 2단계 — Groq API 키 발급 (무료)
-
-bi bot의 AI 분석 기능은 **Groq**라는 서비스를 사용합니다. 완전 무료입니다.
-
-1. [console.groq.com](https://console.groq.com) 접속
-2. **Sign Up** 클릭 → Google 계정으로 가입 가능
-3. 로그인 후 왼쪽 메뉴에서 **API Keys** 클릭
-4. **Create API Key** 버튼 클릭
-5. 이름 아무거나 입력 후 생성
-6. `gsk_...` 로 시작하는 긴 문자열이 나오면 복사해서 어딘가에 저장해두세요
-
-> ⚠️ 이 키는 한 번만 보여줍니다. 반드시 복사해두세요!
-
----
-
-### 3단계 — 코드 받기
-
-터미널을 열고 아래 명령어를 입력하세요.
+### 로컬
 
 ```bash
-git clone https://github.com/bigad2007/QA-bot.git
-cd QA-bot/backend
-```
-
----
-
-### 4단계 — 패키지 설치
-
-```bash
+cd backend
 npm install
-```
+npx playwright install chromium     # 처음 한 번만
 
-> 처음엔 시간이 좀 걸립니다. 완료될 때까지 기다려주세요.
-
----
-
-### 5단계 — Playwright 브라우저 설치
-
-bi bot은 실제 Chrome 브라우저(Chromium)를 사용합니다. 아래 명령어로 설치하세요.
-
-```bash
-npx playwright install chromium
-```
-
-> 브라우저 파일을 다운로드하는 거라 시간이 걸릴 수 있어요.
-
----
-
-### 6단계 — 환경변수 설정
-
-```bash
 cp .env.example .env
+# .env 에 GROQ_API_KEY=... 입력 (AI 채팅을 쓸 때만 필요)
+
+npm start                           # node server.js
+# http://localhost:3000
 ```
 
-생성된 `.env` 파일을 텍스트 편집기(메모장, VS Code 등)로 열어서 아래처럼 수정하세요.
+- Node.js 18 이상이 필요합니다 (`engines`).
+- 기본 포트는 3000이고 `PORT` 환경변수로 바꿀 수 있습니다.
 
-```
-GROQ_API_KEY=여기에_2단계에서_복사한_키_붙여넣기
-NODE_ENV=production
-```
-
-> 맥에서 `.env` 파일이 안 보이면 숨김 파일이라서 그래요.  
-> Finder에서 `Cmd + Shift + .` 누르면 숨김 파일이 보입니다.  
-> 또는 VS Code에서 폴더를 열면 바로 보입니다.
-
----
-
-### 7단계 — 서버 실행
+### 도커
 
 ```bash
-npm start
+cd backend
+docker build -t bi-bot .
+docker run -p 3000:3000 -e GROQ_API_KEY=... bi-bot
 ```
 
-터미널에 아래 메시지가 뜨면 성공입니다.
-
-```
-bi bot running on port 3000
-```
-
-브라우저에서 `http://localhost:3000` 접속하면 됩니다! 🎉
-
----
-
-## ☁️ Railway에 직접 배포하기 (선택사항)
-
-내 봇을 인터넷에 공개해서 다른 사람도 쓸 수 있게 하고 싶다면 Railway를 사용하세요.  
-무료 플랜이 있습니다.
-
-1. [railway.app](https://railway.app) 접속
-2. **GitHub 계정**으로 로그인
-3. **New Project** → **Deploy from GitHub repo** 선택
-4. `QA-bot` 저장소 선택
-5. 배포가 완료되면 상단 **Variables** 탭 클릭 후 환경변수 추가:
-   - `GROQ_API_KEY` = 발급받은 Groq 키
-   - `NODE_ENV` = `production`
-6. **Settings → Networking → Generate Domain** 클릭하면 공개 URL이 생성됩니다
-
----
-
-## 📁 폴더 구조
-
-```
-backend/
-├── server.js        # 서버 진입점 (WebSocket, REST API)
-├── bot.js           # 브라우저 자동화 핵심 로직
-├── frontend/
-│   └── index.html   # 프론트엔드 UI
-├── Dockerfile       # Docker 설정 (Railway 배포용)
-├── .env.example     # 환경변수 예시 파일
-└── package.json     # 패키지 목록
-```
-
----
-
-## 🛠️ 기술 스택
-
-- **Backend** — Node.js, Express, WebSocket
-- **브라우저 자동화** — Playwright (Chromium)
-- **AI** — Groq API (llama-3.3-70b)
-- **배포** — Railway + Docker
-
----
-
-## ❓ 자주 묻는 질문
-
-**Q. 실제로 로그인이 되나요?**  
-A. 테스트 계정으로 로그인을 시도하지만, 실제 개인정보는 저장하지 않습니다.
-
-**Q. 회원가입 버튼까지 누르나요?**  
-A. 폼 입력까지만 하고 실제 제출은 하지 않습니다. 실수로 가입되는 일 없어요.
-
-**Q. 어떤 사이트든 다 되나요?**  
-A. 대부분의 공개 웹사이트는 됩니다. 단, 봇 차단이 강한 사이트(Cloudflare 등)는 제한될 수 있어요.
-
-**Q. npm install이 실패해요.**  
-A. `node -v`로 버전 확인 후 18 미만이면 nodejs.org에서 최신 LTS 버전으로 다시 설치해주세요.
-
-**Q. Groq API 키 없이도 되나요?**  
-A. 기본 테스트는 돌아가지만, AI 코멘트 기능이 작동하지 않습니다.
-
-**Q. `.env` 파일이 안 보여요.**  
-A. `.`으로 시작하는 파일은 숨김 파일입니다. VS Code로 폴더를 열거나, 맥은 `Cmd + Shift + .`을 눌러보세요.
-
----
-
----
-
-# 🤖 bi bot — Automated Website QA Testing Bot
-
-> [한국어](#-bi-bot--웹사이트-자동-qa-테스트-봇) | English
-
----
-
-## 📌 About
-
-**bi bot** automatically tests your website just by entering a URL.  
-It uses a real browser to check login, buttons, links, forms, performance, and more — all in real time.
-
-No coding required. Just paste a URL.
-
----
-
-## ✨ Features
-
-| Feature | Description |
-|---------|-------------|
-| 🌐 Page Load Check | HTTP status code verification (200, 404, etc.) |
-| 🧩 Element Check | Navigation, main content, footer detection |
-| 🔐 Login Test | Auto-fill credentials and verify result |
-| 📝 Signup Test | Auto-fill form fields (no actual submission) |
-| 🖱️ Button Test | Hover and interaction check for buttons |
-| 📋 Form Validation | Input field structure analysis |
-| 🔗 Link Test | Internal link crawl and 404 detection |
-| 🖥️ Console Error Analysis | Automatic browser console error collection |
-| ⚡ Performance Measurement | Page load time tracking |
-| 📸 Live Screenshot | See exactly what the bot sees in real time |
-| 🤖 AI Analysis | Groq AI interprets test results in plain language |
-
----
-
-## 🚀 Use Instantly (No Install)
-
-Just visit the link below — no setup needed.
-
-```
-https://qa-bot-production-0ef9.up.railway.app
-```
-
-1. Enter the URL of the website you want to test
-2. Select test options (login, buttons, links, etc.)
-3. Click **Start**
-4. Watch the live browser on the left, results on the right
-
----
-
-## 🛠️ Run It Yourself
-
-Want to host your own instance? Follow the steps below.  
-No experience needed — just go step by step.
-
----
-
-### Step 1 — Install Required Programs
-
-#### Node.js (version 18 or higher)
-- Go to [nodejs.org](https://nodejs.org)
-- Click **LTS** to download and install
-- Verify in terminal:
-  ```bash
-  node -v   # Should show v18.0.0 or higher
-  npm -v    # Installed automatically with Node.js
-  ```
-
-#### Git
-- Go to [git-scm.com](https://git-scm.com) and install
-- Verify in terminal:
-  ```bash
-  git --version   # Should show git version 2.xx.x
-  ```
-
-> On Mac, use **Terminal**. On Windows, use **cmd** or **PowerShell**.
-
----
-
-### Step 2 — Get a Free Groq API Key
-
-bi bot's AI analysis feature uses **Groq**. It's completely free.
-
-1. Go to [console.groq.com](https://console.groq.com)
-2. Click **Sign Up** — you can use a Google account
-3. After logging in, click **API Keys** in the left sidebar
-4. Click **Create API Key**
-5. Give it any name and click Create
-6. Copy the key (starts with `gsk_...`) and save it somewhere safe
-
-> ⚠️ You'll only see this key once. Copy it before closing!
-
----
-
-### Step 3 — Clone the Repository
-
-Open your terminal and run:
+### API만 쓸 때
 
 ```bash
-git clone https://github.com/bigad2007/QA-bot.git
-cd QA-bot/backend
+# 상태 확인
+curl http://localhost:3000/api/health
+
+# 세션 생성
+curl -X POST http://localhost:3000/api/test/start \
+  -H "Content-Type: application/json" \
+  -d '{"targetUrl":"https://example.com"}'
+
+# AI에게 결과 질문 (키를 직접 보낼 수도 있음)
+curl -X POST http://localhost:3000/api/chat \
+  -H "Content-Type: application/json" \
+  -d '{"messages":[{"role":"user","content":"방금 테스트 요약해줘"}],"userGroqKey":"gsk_..."}'
 ```
 
 ---
 
-### Step 4 — Install Packages
+## ⚠️ 주의
 
-```bash
-npm install
-```
-
-> This may take a minute. Just wait for it to finish.
-
----
-
-### Step 5 — Install Playwright Browser
-
-bi bot runs a real Chromium browser. Install it with:
-
-```bash
-npx playwright install chromium
-```
-
-> This downloads browser files — it might take a moment.
+- **허가받은 사이트에만 사용하세요.** 버튼 클릭·폼 입력·링크 순회는 실제 서비스에 요청을 보냅니다.
+- 회원가입은 기본적으로 **제출하지 않습니다**. 실제 계정 생성을 원하면 코드의 안전 모드를 직접 수정해야 하며, 그 결과는 운영 정책에 따라 정리해야 합니다.
+- 서버 Groq 키가 없으면 `/api/chat`은 `userGroqKey`를 요구합니다. 키는 요청 본문으로만 전달되고 저장되지 않습니다.
+- 헤드리스 브라우저는 로그인 세션을 유지하지 않습니다. 로그인 뒤에만 보이는 화면은 테스트 범위 밖입니다.
+- 스크린샷은 200ms 간격으로 계속 전송되므로, 긴 테스트는 대역폭을 꽤 씁니다.
 
 ---
 
-### Step 6 — Set Up Environment Variables
+## 📄 라이선스 & 면책
 
-```bash
-cp .env.example .env
-```
-
-Open the `.env` file in any text editor (Notepad, VS Code, etc.) and update it:
-
-```
-GROQ_API_KEY=paste_your_key_from_step_2_here
-NODE_ENV=production
-```
-
-> If you can't see the `.env` file, it's a hidden file.  
-> On Mac, press `Cmd + Shift + .` in Finder, or just open the folder in VS Code.
+- 저작권은 **비가드(Bigad)** 에게 있습니다.
+- 자동화 테스트는 대상 사이트의 이용약관 범위 안에서 사용해야 합니다. 사용으로 인한 결과에 대해 제작자는 책임지지 않습니다.
 
 ---
 
-### Step 7 — Start the Server
+<div align="center">
 
-```bash
-npm start
-```
+### 🔗 만든 사람
 
-If you see this message, it's working:
+<a href="https://www.youtube.com/@Bigad2007"><img src="https://img.shields.io/badge/YouTube-FF0033?style=for-the-badge&logo=youtube&logoColor=FFFFFF" alt="YouTube" /></a>
+<a href="https://discord.gg/bE5fAxyNWj"><img src="https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&logo=discord&logoColor=FFFFFF" alt="Discord" /></a>
 
-```
-bi bot running on port 3000
-```
+<sub>© 2026 <b>Bigad</b> (비가드)</sub>
 
-Open `http://localhost:3000` in your browser. 🎉
-
----
-
-## ☁️ Deploy to Railway (Optional)
-
-Want to make your bot publicly accessible online? Use Railway — it has a free plan.
-
-1. Go to [railway.app](https://railway.app) and log in with GitHub
-2. Click **New Project** → **Deploy from GitHub repo**
-3. Select the `QA-bot` repository
-4. After deployment, go to the **Variables** tab and add:
-   - `GROQ_API_KEY` = your key from Step 2
-   - `NODE_ENV` = `production`
-5. Go to **Settings → Networking → Generate Domain** to get a public URL
-
----
-
-## 📁 Project Structure
-
-```
-backend/
-├── server.js        # Server entry point (WebSocket, REST API)
-├── bot.js           # Core browser automation logic
-├── frontend/
-│   └── index.html   # Frontend UI
-├── Dockerfile       # Docker config (for Railway deployment)
-├── .env.example     # Environment variable template
-└── package.json     # Package list
-```
-
----
-
-## 🛠️ Tech Stack
-
-- **Backend** — Node.js, Express, WebSocket
-- **Browser Automation** — Playwright (Chromium)
-- **AI** — Groq API (llama-3.3-70b)
-- **Deployment** — Railway + Docker
-
----
-
-## ❓ FAQ
-
-**Q. Does it actually log in to my site?**  
-A. It attempts login with test credentials, but no personal data is stored.
-
-**Q. Will it actually submit signup forms?**  
-A. No. It fills in the form fields but never clicks submit. Safe by design.
-
-**Q. Does it work on any website?**  
-A. Most public websites work. Sites with strong bot protection (e.g. Cloudflare) may be restricted.
-
-**Q. npm install fails — what do I do?**  
-A. Run `node -v` to check your version. If it's below 18, reinstall Node.js from nodejs.org.
-
-**Q. Can I use it without a Groq API key?**  
-A. Basic tests will still run, but AI-generated comments won't appear.
-
-**Q. I can't find the `.env` file.**  
-A. It's a hidden file (starts with a dot). Open the folder in VS Code, or press `Cmd + Shift + .` on Mac.
-
----
-
-> Made with ☕ by bigad2007
+</div>
